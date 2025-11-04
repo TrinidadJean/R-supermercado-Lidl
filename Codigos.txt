@@ -1,0 +1,255 @@
+# Comandos
+getmd()
+[1] "C:/Users/sistemas/Documents"
+df <- read.csv("clientes_lidl.csv",fileEncoding="Latin1")
+summary(df)
+names(df)
+head(df)
+str(df)
+?sapply
+sapply(df,class)
+
+install.packages("dplyr")
+
+
+## Datos cualitativos 
+unique(df$comuna)
+unique(df$religion)
+unique(df$genero)
+
+
+
+
+## Datos cuantitativos
+mean(df$Puntos_socio)
+
+> unique(df$Genero)
+[1] "Hombre" "Mujer"  "Otro"  
+> mean(df$Puntos_Socio)
+[1] 5140.488
+> max(df$Ratio_Frecuencia)
+[1] 9.99
+> min(df$Ratio_Frecuencia)
+[1] 1.03
+
+
+
+> sum(is.na(df))
+[1] 0
+> colSums(is.na(df))
+                  RUN                Nombre 
+                    0                     0 
+             Apellido                Genero 
+                    0                     0 
+               Comuna              Religion 
+                    0                     0 
+         Puntos_Socio        Numero_Compras 
+                    0                     0 
+Promedio_Total_Compra          Tipo_Cliente 
+                    0                     0 
+     Ratio_Frecuencia   Fecha_Ultima_Compra 
+                    0                     0 
+     Fecha_Nacimiento               Cluster 
+                    0                     0 
+> any(is.na(df))
+[1] FALSE
+
+
+duplicated(df$RUN)
+
+
+
+
+
+
+
+## Gráficos
+
+>install.packages("ggplot2")
+
+
+aggregate(Promedio_Total_Compra ~ Tipo_Cliente + Comuna, data = df, mean)
+
+## Gasto promedio por comuna
+ggplot(clientes, aes(x = reorder(Comuna, Promedio_Total_Compra, FUN = median), 
+                     y = Promedio_Total_Compra, fill = Comuna)) +
+  geom_boxplot() +
+  coord_flip() +
+  labs(title = "Gasto promedio por comuna", x = "Comuna", y = "Promedio total de compra")
+
+## Gasto promedio por tipo de cliente
+ggplot(df, aes(x = reorder(Tipo_Cliente, Promedio_Total_Compra, FUN = median), 
++                      y = Promedio_Total_Compra, fill = Tipo_Cliente)) +
++     geom_boxplot() +
++     coord_flip() +
++     labs(title = "Gasto promedio por tipo de cliente", x = "Tipo de Cliente", y = "Promedio total de compra")
+
+## Gasto promedio por genero
+ggplot(df, aes(x = Genero, y = Promedio_Total_Compra, fill = Genero)) +
+  geom_bar(stat = "summary", fun = "mean") +
+  labs(title = "Gasto promedio por género", y = "Promedio total de compra")
+  
+  
+## Gasto promedio por religion
+
+> if ("Religion" %in% colnames(df)) {
++     ggplot(df, aes(x = Religion, y = Promedio_Total_Compra, fill = Religion)) +
++         geom_bar(stat = "summary", fun = "mean") +
++         labs(title = "Gasto promedio por religión", y = "Promedio total de compra")
++ }
+
+
+## genero y tipo de cliente
+> tabla_genero_tipo <- table(df$Genero, df$Tipo_Cliente)
+> tabla_genero_tipo
+> df_genero_tipo <- as.data.frame(tabla_genero_tipo)
+> colnames(df_genero_tipo) <- c("Genero", "Tipo_Cliente", "Cantidad")
+> print(df_genero_tipo)
+> ggplot(df_genero_tipo, aes(x = Tipo_Cliente, y = Cantidad, fill = Genero)) +
++     geom_bar(stat = "identity", position = "dodge") +
++     labs(title = "Distribución de clientes por género y tipo de cliente",
++          x = "Tipo de Cliente", y = "Cantidad de Personas") +
++     theme_minimal()
+
+
+## Gasto promedio general
+boxplot(df$Promedio_Total_Compra, main = "Outliers en gasto promedio",
+        ylab = "Promedio total de compra", col = "skyblue")
+
+## Numero de compras
+boxplot(df$Numero_Compras, main = "Outliers en número de compras",
+        ylab = "Número de compras", col = "orange")
+        
+## outliers en gasto promedio
+outliers_gasto <- df[df$Promedio_Total_Compra > quantile(df$Promedio_Total_Compra, 0.99), ]
+head(outliers_gasto)
+
+
+rentabilidad <- df %>%
+  group_by(Comuna, Tipo_Cliente) %>%
+  summarise(
+    Promedio_Compra = mean(Promedio_Total_Compra, na.rm = TRUE),
+    Frecuencia = mean(Numero_Compras, na.rm = TRUE)
+  ) %>%
+  arrange(desc(Promedio_Compra))
+  
+  
+## Kmeans
+  
+  
+  datos_cluster <- df %>%
+  select(Numero_Compras, Promedio_Total_Compra, Ratio_Frecuencia, Puntos_Socio)
+  
+  datos_cluster_scaled <- scale(datos_cluster)
+  
+  wss <- sapply(1:10, function(k) kmeans(datos_cluster_scaled, centers = k, nstart = 25)$tot.withinss)
+plot(1:10, wss, type = "b", pch = 19, frame = FALSE,
+     xlab = "Número de clusters", ylab = "Suma de cuadrados interna",
+     main = "Método del codo para determinar K óptimo")
+     
+### 3 clústers
+
+set.seed(123)
+k3 <- kmeans(datos_cluster_scaled, centers = 3, nstart = 25)
+
+
+
+df %>%
+  group_by(Cluster) %>%
+  summarise(
+    Promedio_Numero_Compras = mean(Numero_Compras),
+    Promedio_Total_Compra = mean(Promedio_Total_Compra),
+    Promedio_Ratio_Frecuencia = mean(Ratio_Frecuencia),
+    Promedio_Puntos_Socio = mean(Puntos_Socio),
+    Conteo = n()
+  )
+
+install.packages("factoextra")
+install.packages("cluster")
+
+fviz_cluster(modelo_kmeans, data = datos_scaled,
+             geom = "point",
+             ellipse.type = "convex",
+             ggtheme = theme_minimal(),
+             main = "Clusters de clientes - Supermercado LIDL")
+
+## religion/tipo de cliente/comprar totales
+
+> tabla_resumen <- aggregate(Promedio_Total_Compra ~ Religion + Tipo_Cliente, 
++                            data = df, FUN = mean)
+> ggplot(tabla_resumen, aes(x = Tipo_Cliente, y = Promedio_Total_Compra, fill = Religion)) +
++     geom_bar(stat = "identity", position = "dodge") +   # position dodge para barras lado a lado
++     labs(title = "Promedio de compras totales por Religión y Tipo de Cliente",
++          x = "Tipo de Cliente", y = "Promedio de Compra") +
++     theme_minimal()
+
+
+
+
+
+summary(df$Puntos_Socio)
+df %>%
+  group_by(Cluster) %>%
+  summarise(
+    Promedio_Puntos_Socio = mean(Puntos_Socio),
+    Minimo = min(Puntos_Socio),
+    Maximo = max(Puntos_Socio),
+    Conteo = n()
+  )
+  
+  
+  
+  
+  ggplot(df, aes(x = Cluster, y = Puntos_Socio, fill = Cluster)) +
+  geom_bar(stat = "summary", fun = "mean", position = "dodge") +
+  labs(title = "Promedio de puntos de socio por cluster",
+       x = "Cluster de clientes",
+       y = "Promedio de Puntos de Socio") +
+  theme_minimal()
+
+
+puntos_promedio <- df %>%
+  group_by(Tipo_Cliente) %>%
+  summarise(Promedio_Puntos = mean(Puntos_Socio, na.rm = TRUE))
+
+install.packages("tidyr")
+
+df %>%
+  filter(Cluster == 3) %>%  # ← Filtramos solo cluster 3
+  group_by(Tipo_Cliente) %>%
+  summarise(
+    Puntos = mean(Puntos_Socio, na.rm = TRUE),
+    Compras = mean(Numero_Compras, na.rm = TRUE)
+  ) %>%
+  mutate(across(c(Puntos, Compras), ~ rescale(.))) %>%  # Escalamos 0–1 dentro del cluster 3
+  pivot_longer(cols = c(Puntos, Compras),
+               names_to = "Metrica", values_to = "Valor") %>%
+  ggplot(aes(x = Tipo_Cliente, y = Valor, group = Metrica, color = Metrica)) +
+  geom_line(linewidth = 1.2) +
+  geom_point(size = 3) +
+  labs(
+    title = "Cluster 3: Comparación Normalizada Puntos vs Compras por Tipo de Cliente",
+    x = "Tipo de Cliente",
+    y = "Valor Escalado (0–1)",
+    color = "Métrica"
+  ) +
+  theme_minimal()
+  
+  torta
+install.packages("ggrepel")
+gasto_tipo <- gasto_tipo %>%
+  arrange(desc(Promedio_Compra)) %>%
+  mutate(
+    cum_pct = cumsum(Promedio_Compra) - Promedio_Compra/2  # posición central de cada rebanada
+  )
+
+ggplot(gasto_tipo, aes(x = "", y = Promedio_Compra, fill = Tipo_Cliente)) +
+  geom_bar(stat = "identity", width = 1, color = "white") +
+  coord_polar(theta = "y") +
+  geom_label_repel(aes(y = cum_pct, label = label),
+                   nudge_x = 1,          # separa etiquetas hacia afuera
+                   show.legend = FALSE,
+                   segment.color = "grey50") +
+  labs(title = "Gasto promedio por Tipo de Cliente") +
+  theme_void()
+  
